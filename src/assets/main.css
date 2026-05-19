@@ -1,0 +1,39 @@
+:root {
+  /* Colors */
+  --primary-color: #3498db;
+  --text-color: #2c3e50;
+  --bg-color: #f8f9fa;
+  --card-bg: #ffffff;
+
+  /* Spacing and Sizing */
+  --border-radius: 8px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+
+  /* Shadows and Fonts */
+  --shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --font-main: 'Helvetica Neue', Arial, sans-serif;
+
+  --app-height: 100svh;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-main);
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+.container {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding-inline: var(--spacing-lg);
+  padding-block: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--spacing-lg);
+  box-sizing: border-box;
+}
