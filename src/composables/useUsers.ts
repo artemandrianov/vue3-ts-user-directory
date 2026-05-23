@@ -1,86 +1,58 @@
-import { ref, reactive, computed, watch, onUnmounted } from 'vue'
+import { reactive, computed, watch, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { fetchUsers } from '@/api/users'
-import type { User, UserFilters } from '@/types'
+import { useUsersStore } from '@/stores/users'
+import type { UserFilters } from '@/types'
+
+const parsePage = (raw: unknown): number => {
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 1 ? n : 1
+}
 
 export function useUsers() {
   const router = useRouter()
   const route = useRoute()
-
-  const allUsers = ref<User[]>([])
-  const users = ref<User[]>([])
-  const loading = ref(false)
-  const error = ref<string | null>(null)
-  const totalCount = ref(0)
+  const store = useUsersStore()
 
   const filters = reactive<UserFilters>({
-    search: (route.query.search as string) || '',
-    page: Number(route.query.page) || 1,
+    search: typeof route.query.search === 'string' ? route.query.search : '',
+    page: parsePage(route.query.page),
     limit: 3,
+  })
+
+  const filteredUsers = computed(() => {
+    const query = filters.search.trim().toLowerCase()
+    if (!query) return store.allUsers
+    return store.allUsers.filter(
+      (u) =>
+        u.name.toLowerCase().includes(query) ||
+        u.email.toLowerCase().includes(query),
+    )
+  })
+
+  const totalCount = computed(() => filteredUsers.value.length)
+
+  const users = computed(() => {
+    const start = (filters.page - 1) * filters.limit
+    return filteredUsers.value.slice(start, start + filters.limit)
   })
 
   const hasNextPage = computed(() => filters.page * filters.limit < totalCount.value)
 
-  const applyFilters = () => {
-    const query = filters.search.trim().toLowerCase()
-
-    const filtered = query
-      ? allUsers.value.filter(
-          (u) =>
-            u.name.toLowerCase().includes(query) ||
-            u.email.toLowerCase().includes(query),
-        )
-      : allUsers.value
-
-    totalCount.value = filtered.length
-
-    const start = (filters.page - 1) * filters.limit
-    users.value = filtered.slice(start, start + filters.limit)
-  }
-
-  let controller = new AbortController()
-
-  const loadData = async () => {
-    controller.abort()
-    controller = new AbortController()
-
-    loading.value = true
-    error.value = null
-
-    try {
-      allUsers.value = await fetchUsers()
-      applyFilters()
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return
-      error.value = 'Не удалось загрузить список пользователей'
-      console.error(e)
-    } finally {
-      loading.value = false
-    }
-  }
-
   watch(
-    filters,
-    () => {
+    () => ({ search: filters.search, page: filters.page }),
+    ({ search, page }) => {
       router.replace({
         query: {
-          search: filters.search || undefined,
-          page: filters.page > 1 ? filters.page : undefined,
+          search: search || undefined,
+          page: page > 1 ? page : undefined,
         },
       })
-
-      if (allUsers.value.length) {
-        applyFilters()
-      } else {
-        loadData()
-      }
     },
-    { immediate: true },
   )
 
-  onUnmounted(() => controller.abort())
+  store.load()
 
-  let searchTimeout: ReturnType<typeof setTimeout>
+  let searchTimeout: ReturnType<typeof setTimeout> | undefined
 
   const updateSearch = (val: string) => {
     clearTimeout(searchTimeout)
@@ -94,10 +66,15 @@ export function useUsers() {
     filters.page = newPage
   }
 
+  onUnmounted(() => {
+    clearTimeout(searchTimeout)
+    store.abort()
+  })
+
   return {
     users,
-    loading,
-    error,
+    loading: computed(() => store.loading),
+    error: computed(() => store.error),
     filters,
     totalCount,
     hasNextPage,

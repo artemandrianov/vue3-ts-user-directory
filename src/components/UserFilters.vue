@@ -6,7 +6,7 @@ const searchQuery = defineModel<string>()
   .filter-wrapper
     input.search-input(
       v-model="searchQuery" 
-      placeholder="Поиск по имени..."
+      placeholder="Поиск по имени или email..."
     )
 </template>
 
